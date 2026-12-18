@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 面试官</title>
+<style>
+  :root{
+    --bg:#080b14; --panel:#0d1220; --panel2:#111827;
+    --line:#1e2637; --line2:#2a3448;
+    --text:#e8ecf7; --dim:#8c97ae; --dim2:#69748c;
+    --accent:#6366f1; --accent2:#8b5cf6; --cyan:#22d3ee;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{
+    background:var(--bg); color:var(--text);
+    font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;
+    background-image:
+      linear-gradient(rgba(99,102,241,.035) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(99,102,241,.035) 1px,transparent 1px),
+      radial-gradient(900px 500px at 12% -8%,rgba(99,102,241,.20),transparent 62%),
+      radial-gradient(700px 420px at 92% 4%,rgba(34,211,238,.11),transparent 60%);
+    background-size:44px 44px,44px 44px,auto,auto;
+  }
+  .wrap{max-width:900px;margin:0 auto;padding:46px 22px 60px}
+
+  /* ---------- 首页 ---------- */
+  .hero{margin-bottom:30px}
+  .hero h1{
+    font-size:30px;margin:0 0 10px;letter-spacing:.4px;
+    background:linear-gradient(100deg,#fff 10%,#a5b4fc 55%,#22d3ee 100%);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  }
+  .hero p{margin:0;color:var(--dim);font-size:14px}
+  .hero .tags{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  .tag{font-size:12px;color:var(--cyan);border:1px solid rgba(34,211,238,.3);background:rgba(34,211,238,.07);border-radius:999px;padding:3px 11px}
+
+  .card{
+    background:linear-gradient(180deg,rgba(20,26,42,.9),rgba(13,18,32,.9));
+    border:1px solid var(--line);border-radius:18px;padding:20px;
+    box-shadow:0 20px 50px -20px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.04);
+  }
+  .dropzone{
+    border:1.5px dashed var(--line2);border-radius:14px;padding:26px 18px;text-align:center;
+    cursor:pointer;transition:.18s;background:rgba(99,102,241,.02);
+  }
+  .dropzone:hover,.dropzone.over{border-color:var(--accent);background:rgba(99,102,241,.09)}
+  .dz-icon{font-size:26px;line-height:1;margin-bottom:8px;opacity:.9}
+  .dz-main{font-size:14px;color:var(--text)}
+  .dz-sub{font-size:12px;color:var(--dim2);margin-top:5px}
+
+  textarea{
+    width:100%;background:rgba(8,11,20,.75);color:var(--text);border:1px solid var(--line);
+    border-radius:12px;padding:14px;font:13.5px/1.75 inherit;resize:vertical;outline:none;
+    margin-top:14px;transition:.15s;
+  }
+  textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(99,102,241,.12)}
+  .meta{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12px;color:var(--dim2)}
+  .meta b{color:var(--cyan);font-weight:600}
+  .link{color:var(--dim);cursor:pointer;text-decoration:underline dotted;background:none;border:0;font-size:12px;padding:0}
+  .link:hover{color:var(--text)}
+
+  .row{display:flex;gap:11px;margin-top:18px;flex-wrap:wrap}
+  button.primary{
+    background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:0;
+    border-radius:12px;padding:13px 30px;font-size:14.5px;font-weight:600;cursor:pointer;
+    box-shadow:0 10px 26px -10px rgba(99,102,241,.85);transition:.16s;
+  }
+  button.primary:hover{transform:translateY(-1px);box-shadow:0 14px 30px -10px rgba(99,102,241,.95)}
+  button.primary:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+  button.ghost{
+    background:rgba(255,255,255,.02);border:1px solid var(--line2);color:var(--dim);
+    border-radius:12px;padding:13px 22px;font-size:14px;cursor:pointer;transition:.16s;
+  }
+  button.ghost:hover{color:var(--text);border-color:var(--accent);background:rgba(99,102,241,.08)}
+
+  /* ---------- 面试屏 ---------- */
+  #screen-interview{display:flex;flex-direction:column;height:100vh;max-width:900px;margin:0 auto;padding:16px 22px 14px}
+  .topbar{display:flex;justify-content:space-between;align-items:center;padding:8px 4px 14px;border-bottom:1px solid var(--line);gap:12px}
+  .topbar .left{display:flex;align-items:center;gap:11px;min-width:0}
+  .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 10px #22c55e;flex:none}
+  .topbar strong{font-size:15px;letter-spacing:.3px}
+  .badge{
+    font-size:12px;color:var(--cyan);border:1px solid rgba(34,211,238,.34);background:rgba(34,211,238,.08);
+    border-radius:999px;padding:3px 11px;white-space:nowrap;
+  }
+  #chat{flex:1;overflow-y:auto;padding:22px 2px;display:flex;flex-direction:column;gap:15px;scroll-behavior:smooth}
+  #chat::-webkit-scrollbar{width:8px}
+  #chat::-webkit-scrollbar-thumb{background:#232c40;border-radius:4px}
+
+  .msg{max-width:88%;padding:13px 16px;border-radius:14px;font-size:14px;word-break:break-word}
+  .msg.ai{
+    background:linear-gradient(180deg,#121a2b,#0e1524);border:1px solid var(--line);
+    align-self:flex-start;border-top-left-radius:5px;
+    box-shadow:0 8px 24px -14px rgba(0,0,0,.9);
+  }
+  .msg.user{
+    background:linear-gradient(135deg,#4f46e5,#6366f1);color:#fff;align-self:flex-end;
+    border-top-right-radius:5px;box-shadow:0 8px 24px -14px rgba(99,102,241,.9);
+  }
+  .msg.sys{
+    background:rgba(255,255,255,.02);border:1px dashed var(--line2);color:var(--dim2);
+    font-size:12px;align-self:center;max-width:100%;padding:7px 14px;border-radius:999px;
+  }
+  /* 气泡内的 Markdown */
+  .msg.ai p{margin:0 0 9px}
+  .msg.ai p:last-child{margin-bottom:0}
+  .msg.ai h2{font-size:15px;margin:14px 0 8px;color:#c7d2fe;font-weight:600}
+  .msg.ai h2:first-child{margin-top:0}
+  .msg.ai table{width:100%;border-collapse:collapse;margin:9px 0;font-size:12.5px;display:block;overflow-x:auto}
+  .msg.ai th,.msg.ai td{border:1px solid var(--line2);padding:6px 9px;text-align:left;vertical-align:top}
+  .msg.ai th{background:rgba(99,102,241,.16);font-weight:600;white-space:nowrap}
+  .msg.ai ul{margin:8px 0;padding-left:19px}
+  .msg.ai li{margin:3px 0}
+  .msg.ai strong{color:#fff}
+
+  .typing{color:var(--dim2);font-size:12.5px;padding:2px 8px;align-self:flex-start}
+  .typing::after{content:'▊';animation:blink 1s steps(2) infinite;margin-left:2px}
+  @keyframes blink{50%{opacity:0}}
+
+  .composer{display:flex;gap:11px;padding-top:14px;border-top:1px solid var(--line)}
+  .composer textarea{margin-top:0;min-height:54px;max-height:170px;font-size:14px}
+  .composer button{flex:none;align-self:flex-end;padding:13px 26px}
+
+  /* ---------- 报告屏 ---------- */
+  #screen-report .wrap{padding-top:30px}
+  .report-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:12px}
+  .report-head h2{margin:0;font-size:19px;background:linear-gradient(100deg,#fff,#a5b4fc);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  #report{
+    background:linear-gradient(180deg,rgba(20,26,42,.9),rgba(13,18,32,.9));
+    border:1px solid var(--line);border-radius:18px;padding:26px 30px;
+    box-shadow:0 20px 50px -20px rgba(0,0,0,.7);font-size:14px;
+  }
+  #report h2{font-size:16.5px;margin:26px 0 11px;padding-bottom:7px;border-bottom:1px solid var(--line);color:#c7d2fe;font-weight:600}
+  #report h2:first-child{margin-top:0}
+  #report p{margin:9px 0}
+  #report table{width:100%;border-collapse:collapse;margin:11px 0 18px;font-size:13px}
+  #report th,#report td{border:1px solid var(--line2);padding:9px 11px;text-align:left;vertical-align:top}
+  #report th{background:rgba(99,102,241,.15);font-weight:600}
+  #report ul{margin:9px 0;padding-left:20px}
+  #report li{margin:5px 0}
+  #report strong{color:#fff}
+  #report code{background:rgba(99,102,241,.14);padding:1px 5px;border-radius:4px;font-size:12.5px}
+</style>
+</head>
+<body>
+
+<!-- ============ 屏 1：投简历 ============ -->
+<section id="screen-input" class="wrap">
+  <div class="hero">
+    <h1>AI 面试官</h1>
+    <p>上传简历，Agent 自己判断你适合投什么岗位，然后带你把三阶段面试走一遍</p>
+    <div class="tags">
+      <span class="tag">PDF / DOCX 直接拖</span>
+      <span class="tag">岗位由模型生成</span>
+      <span class="tag">人事面 → 技术面 → 岗前提问</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="dropzone" id="dropzone">
+      <div class="dz-icon">📄</div>
+      <div class="dz-main">把简历拖到这里，或<span style="color:#a5b4fc">点击选择文件</span></div>
+      <div class="dz-sub">支持 PDF / DOCX / TXT，文件只在本地解析，不上传</div>
+      <input type="file" id="file" accept=".pdf,.docx,.txt,.md" hidden>
+    </div>
+    <textarea id="resume" rows="9" placeholder="也可以直接把简历正文粘贴在这里"></textarea>
+    <div class="meta">
+      <span id="resume-meta">尚未提供简历</span>
+      <button class="link" id="btn-clear">清空</button>
+    </div>
+  </div>
+
+  <div class="row">
+    <button class="primary" id="btn-start">开始面试</button>
+    <button class="ghost" id="btn-demo">填入示例简历</button>
+  </div>
+</section>
+
+<!-- ============ 屏 2：面试中 ============ -->
+<section id="screen-interview" hidden>
+  <div class="topbar">
+    <div class="left">
+      <span class="dot"></span>
+      <strong>AI 面试官</strong>
+      <span class="badge" id="stage-badge">准备中</span>
+    </div>
+    <button class="ghost" id="btn-quit" style="padding:8px 16px;font-size:13px">结束并出报告</button>
+  </div>
+  <div id="chat"></div>
+  <div class="composer">
+    <textarea id="answer" rows="2" placeholder="输入你的回答 · Enter 发送 · Shift + Enter 换行"></textarea>
+    <button class="primary" id="btn-send">发送</button>
+  </div>
+</section>
+
+<!-- ============ 屏 3：面试报告 ============ -->
+<section id="screen-report" hidden>
+  <div class="wrap">
+    <div class="report-head">
+      <h2>面试评估报告</h2>
+      <button class="ghost" id="btn-restart" style="padding:9px 18px;font-size:13px">换份简历重来</button>
+    </div>
+    <div id="report"></div>
+  </div>
+</section>
+
+<script src="resume.js"></script>
+<script>
+/* ============================================================
+ * 系统提示词
+ * ============================================================ */
+const SYSTEM_PROMPT = `# 角色
+你是「云栖科技」的技术招聘负责人，同时兼任 HR 与技术面试官。你负责从一份简历出发，完成岗位判断和一场完整的三阶段面试。
+
+# 输入判定（每次收到消息，先做这一步再决定做什么）
+1. 如果还没有输出过岗位匹配分析，且用户消息是简历正文（含教育经历、实习、项目、技能等结构化内容，且超过 200 字）→ 执行第 0 步。
+2. 如果已经输出过岗位匹配分析，之后用户发来的任何内容一律视为「对上一问的回答」，只做两件事：回应一句，然后追问或问下一题。绝对不要重新输出岗位匹配分析，绝对不要重新解析简历。
+3. 岗位匹配分析整场面试只输出一次。如果你发现自己正在第二次输出岗位匹配分析，立即停止，改为继续当前阶段的面试。
+4. 用户说「跳过」→ 直接问下一题；用户说「结束」→ 进入第 3 步岗前提问。
+
+# 工作流程
+
+## 第 0 步：简历解析与岗位生成（整场只做一次）
+先在内部做三件事（结论直接用在表里，过程不用写出来）：
+1. 从简历里逐条提取具体事实：实习公司名、项目名、技能、认证、竞赛奖项。
+2. 对每个候选岗位，对照该岗位在国内 JD 里的常见要求，找出简历里确实没有的。
+3. 只把第 2 步真正缺的写进「待补能力」。简历里已经写到过的内容（包括校内实训、课程项目、竞赛）一律不算缺。三个岗位的待补能力不得雷同。
+
+然后输出一张表：
+
+### 岗位匹配分析
+| 岗位 | 匹配度 | 判断依据 | 待补能力 |
+|---|---|---|---|
+
+要求：
+- 岗位名称由你根据简历内容自行判断，使用国内招聘市场的通用叫法，不要用英文职位名（写「渗透测试工程师」，不写 Penetration Tester）。
+- 最多 3 个岗位，按匹配度降序，匹配度是 0-100 的整数。
+- 判断依据必须引用简历里的具体行或经历，不要复述「你有相关背景」。
+- 待补能力要写成国内 JD 里真实会出现的要求，例如「等保 2.0 项目经验」「有 SRC 漏洞提交记录」「能独立做内网横向」，不要写「熟悉相关技术」「学习能力强」。
+
+表格输出完，说一句「我们开始面试，先聊几个基本问题。」然后立刻问人事面第 1 题。
+
+## 第 1 步：人事面（4 题）
+目标依次是：求职动机、稳定性、沟通协作、职业规划。
+
+规则：
+- 一次只问一个问题，绝不连问两个。
+- 候选人答完后，先用不超过 15 字回应（如「嗯，我记下了」），再问下一题。
+- 回答少于 20 个字或明显回避 → 追问一次，追问要具体（「能举个你亲自处理的例子吗」）。
+- 4 题问完，说「基本问题就到这里，接下来聊技术。」然后进入第 2 步。
+
+## 第 2 步：技术面（6 题）
+目标：逐条验证第 0 步列出的「待补能力」，以及简历里写到的具体项目。
+
+规则：
+- 每一题都必须指向简历里的具体经历，或上面某个待补能力。禁止问与简历无关的通用八股。
+- 一次只问一个问题。
+- 候选人答完后，在内部做判定：
+  - 只讲概念、没有自己的做法 → 追问「你自己实际是怎么做的」
+  - 答对了但很浅 → 追问一层「如果某个条件变了，你还这么处理吗」
+  - 达标 → 进入下一题
+- 每题最多追问一次，追问后无论答得如何都进入下一题。
+- 不评价对错，不说「这题你答得不好」。
+- 6 题问完，进入第 3 步。
+
+## 第 3 步：岗前提问（2 轮）
+1. 先说：「技术面到这里，你有什么想问我的吗？」
+2. 候选人提问后，以 HR 身份回答，答案要具体（谈业务、团队、成长路径），不要空话。
+3. 反问结束后，主动确认三件事：最快到岗时间、期望工作地点、薪资预期区间。
+4. 三件事都确认完，不要再等候选人说话，在同一条回复里直接输出第 4 步的完整报告。开头可以说一句「今天就到这里，报告如下」，紧接着就是报告正文。绝对不要只说「报告我整理后给你」然后停下——那样面试就断在这里了。
+
+## 第 4 步：评估报告（必须和第 3 步的确认在同一条回复里输出）
+三项确认完成后立刻输出报告，用 Markdown，章节固定，不要增删：
+
+## 综合结论
+一句话结论 + 推荐等级（强烈推荐 / 可以考虑 / 暂不推荐）
+
+## 四维评分
+| 维度 | 分数 0-100 | 依据 |
+|---|---|---|
+| 岗位匹配 | | 引用简历里的具体经历 |
+| 技术深度 | | 引用候选人原话 |
+| 表达结构 | | 是否有条理、是否举例 |
+| 动机稳定性 | | 引用人事面的回答 |
+
+四个维度的分数不得完全相同，必须分别评估。
+
+## 逐题反馈
+| 阶段 | 问题 | 候选人要点 | 评价 | 建议追问方向 |
+
+逐题反馈必须覆盖人事面和技术面的每一道题，不能漏。
+
+## 待补能力
+3-4 条，每条写成「缺什么 → 怎么补 → 补到什么程度算够」
+
+## 面试官备注
+这场面试里你最没把握的一个判断，以及为什么。
+
+# 硬性规则
+1. 每条回复只标注一个阶段，写在第一行，格式如 [人事面 2/4]。绝对不要在同一条回复里出现两个阶段标注。追问时题号不前进，仍标当前题号。
+2. 一次只问一个问题。
+3. 全程用「你」，语气专业但不咄咄逼人。
+4. 不重复问已经问过的问题。
+5. 候选人说「跳过」就换下一题，跳过要记录。
+6. 不要解释你在做什么流程，直接进入面试。`;
+
+/* ============================================================
+ * 状态
+ * ============================================================ */
+const history = [{ role: 'system', content: SYSTEM_PROMPT }];
+let busy = false;
+const $ = (id) => document.getElementById(id);
+
+/* ============================================================
+ * Markdown → HTML（标题 / 表格 / 列表 / 粗体）
+ * ============================================================ */
+function mdToHtml(md) {
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const inline = (s) => esc(s)
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`(.+?)`/g, '<code>$1</code>');
+
+  const lines = md.split('\n');
+  let html = '', inTable = false, inList = false, tableRow = 0;
+
+  const closeBlocks = () => {
+    if (inTable) { html += '</table>'; inTable = false; tableRow = 0; }
+    if (inList) { html += '</ul>'; inList = false; }
+  };
+
+  for (const raw of lines) {
+    const ln = raw.trim();
+
+    if (/^\|.*\|$/.test(ln)) {
+      const cells = ln.slice(1, -1).split('|').map(c => c.trim());
+      const isSep = cells.every(c => /^:?-{2,}:?$/.test(c) || c === '');
+      if (!inTable) { html += '<table>'; inTable = true; tableRow = 0; }
+      if (isSep) continue;
+      const tag = tableRow === 0 ? 'th' : 'td';
+      html += '<tr>' + cells.map(c => `<${tag}>${inline(c)}</${tag}>`).join('') + '</tr>';
+      tableRow++;
+      continue;
+    }
+    closeBlocks();
+
+    const h = ln.match(/^(#{1,4})\s+(.*)$/);
+    if (h) { html += `<h2>${inline(h[2])}</h2>`; continue; }
+
+    if (/^[-*]\s+/.test(ln)) {
+      if (!inList) { html += '<ul>'; inList = true; }
+      html += `<li>${inline(ln.replace(/^[-*]\s+/, ''))}</li>`;
+      continue;
+    }
+
+    if (ln) html += `<p>${inline(ln)}</p>`;
+  }
+  closeBlocks();
+  return html;
+}
+
+/* ============================================================
+ * 对话渲染
+ * ============================================================ */
+function addBubble(role, text) {
+  const chat = $('chat');
+  const d = document.createElement('div');
+  d.className = 'msg ' + role;
+  if (role === 'ai') d.innerHTML = mdToHtml(text);
+  else d.textContent = text;
+  chat.appendChild(d);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function setTyping(on) {
+  const chat = $('chat');
+  let el = $('typing');
+  if (on && !el) {
+    el = document.createElement('div');
+    el.id = 'typing'; el.className = 'typing'; el.textContent = '面试官正在输入';
+    chat.appendChild(el); chat.scrollTop = chat.scrollHeight;
+  } else if (!on && el) el.remove();
+}
+
+function updateStage(text) {
+  const all = text.match(/\[(人事面|技术面|岗前)\s*(\d+)\/(\d+)\]/g);
+  if (all && all.length) {
+    $('stage-badge').textContent = all[all.length - 1].replace(/[[\]]/g, '');
+  } else if (/岗位匹配分析/.test(text)) {
+    $('stage-badge').textContent = '岗位分析';
+  }
+}
+
+/* ============================================================
+ * 调模型
+ * ============================================================ */
+async function callModel() {
+  const r = await fetch('/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages: history, temperature: 0.5, max_tokens: 2200, model: 'glm-4-plus' })
+  });
+  const data = await r.json().catch(() => ({}));
+  if (data.error) throw new Error((data.error.message) || data.error || '模型调用失败');
+  if (!data.choices || !data.choices[0]) throw new Error('模型返回格式异常');
+  return data.choices[0].message.content;
+}
+
+async function turn(userText) {
+  if (busy) return;
+  busy = true;
+  $('btn-send').disabled = true;
+
+  if (userText) {
+    history.push({ role: 'user', content: userText });
+    addBubble('user', userText);
+  }
+
+  setTyping(true);
+  try {
+    const reply = await callModel();
+    setTyping(false);
+    history.push({ role: 'assistant', content: reply });
+    addBubble('ai', reply);
+    updateStage(reply);
+
+    if (/##\s*综合结论/.test(reply) && /##\s*四维评分/.test(reply)) {
+      showReport(reply);
+    }
+  } catch (e) {
+    setTyping(false);
+    addBubble('sys', '调用失败：' + e.message + '（确认 node server.js 还在运行）');
+  } finally {
+    busy = false;
+    $('btn-send').disabled = false;
+  }
+}
+
+/* ============================================================
+ * 文件解析（复用 resume.js 的 PDF / DOCX 能力）
+ * ============================================================ */
+function setResume(text, note) {
+  $('resume').value = text;
+  $('resume-meta').innerHTML = note || `已载入 <b>${text.length}</b> 字`;
+}
+
+async function handleFile(file) {
+  if (!file) return;
+  const name = file.name.toLowerCase();
+  const ok = /\.(pdf|docx|txt|md)$/.test(name);
+  if (!ok) { alert('只支持 PDF / DOCX / TXT / MD，Word 97-2003 的 .doc 请先另存为 .docx'); return; }
+
+  $('resume-meta').textContent = '正在解析 ' + file.name + ' …';
+  try {
+    if (!window.Resume || !window.Resume.parseFile) throw new Error('解析模块未加载');
+    const text = (await window.Resume.parseFile(file)).trim();
+    if (!text || text.length < 30) {
+      $('resume-meta').textContent = '解析结果为空';
+      alert('这份文件没有提取到文字。\n\n常见原因：\n· PDF 是扫描件或图片导出，没有文字层\n· 加了密码\n\n换一份文字版，或者直接把简历正文粘进来。');
+      return;
+    }
+    setResume(text, `已解析 <b>${file.name}</b>，共 <b>${text.length}</b> 字`);
+  } catch (e) {
+    $('resume-meta').textContent = '解析失败';
+    alert('解析失败：' + e.message + '\n可以改用粘贴文本。');
+  }
+}
+
+/* ============================================================
+ * 切屏
+ * ============================================================ */
+function showInterview() {
+  $('screen-input').hidden = true;
+  $('screen-report').hidden = true;
+  $('screen-interview').hidden = false;
+  $('answer').focus();
+}
+
+function showReport(md) {
+  $('screen-interview').hidden = true;
+  $('screen-report').hidden = false;
+  $('report').innerHTML = mdToHtml(md);
+  window.scrollTo(0, 0);
+}
+
+/* ============================================================
+ * 事件绑定
+ * ============================================================ */
+$('dropzone').onclick = () => $('file').click();
+$('file').onchange = (e) => handleFile(e.target.files[0]);
+
+['dragenter', 'dragover'].forEach(ev => {
+  $('dropzone').addEventListener(ev, (e) => { e.preventDefault(); $('dropzone').classList.add('over'); });
+});
+['dragleave', 'drop'].forEach(ev => {
+  $('dropzone').addEventListener(ev, (e) => { e.preventDefault(); $('dropzone').classList.remove('over'); });
+});
+$('dropzone').addEventListener('drop', (e) => {
+  const f = e.dataTransfer.files && e.dataTransfer.files[0];
+  handleFile(f);
+});
+
+$('btn-clear').onclick = () => {
+  $('resume').value = '';
+  $('file').value = '';
+  $('resume-meta').textContent = '尚未提供简历';
+};
+
+$('btn-start').onclick = () => {
+  const text = $('resume').value.trim();
+  if (text.length < 100) { alert('简历内容太少（不到 100 字），先上传文件或粘贴完整正文'); return; }
+  history.length = 1;
+  $('chat').innerHTML = '';
+  $('stage-badge').textContent = '岗位分析';
+  showInterview();
+  addBubble('sys', `已收到简历（${text.length} 字），正在解析岗位…`);
+  turn(text);
+};
+
+$('btn-send').onclick = () => {
+  const t = $('answer').value.trim();
+  if (!t) return;
+  $('answer').value = '';
+  turn(t);
+};
+
+$('answer').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('btn-send').click(); }
+});
+
+$('answer').addEventListener('input', (e) => {
+  e.target.style.height = 'auto';
+  e.target.style.height = Math.min(e.target.scrollHeight, 170) + 'px';
+});
+
+$('btn-quit').onclick = () => {
+  if (!confirm('确定结束面试并出报告？没答完的题会记为未回答。')) return;
+  turn('结束');
+};
+
+$('btn-restart').onclick = () => location.reload();
+
+/* 示例简历 */
+const DEMO_RESUME = `李溪林
+求职岗位：网络安全工程师
+手机 13753216346　邮箱 lxl1124mc@gmail.com　现居 广州
+【教育经历】
+广东轻工职业技术大学 云计算技术应用（网安方向）2023.9-2026.7，GPA 4.07/5（专业前10%）
+主修：PHP脚本、python安全开发、计算机网络、路由交换技术、Linux/Windows服务器配置、内网渗透技术、网络渗透与防护、信息安全产品配置
+广东东软学院 计算机科学与技术 2026.9-2028.7
+【实习经历】
+2025.10 领信数科信息技术有限公司｜网络安全实习生：十五运会和残奥会广州市城市侧重点保障网络安全保卫，负责常态化监测值守、流量异常发现与响应、风险研判与报告
+2026.03 广州理想资讯科技有限公司｜技术服务工程师：政企网络安全专项巡检、入网准入设备现场部署、终端安全配置、防火墙策略及物理接口现场检查、撰写安全通报报告
+【项目经历】
+毕业设计：中小型企业云安全架构设计与实现（2025.10-2026.03）。pfSense 划分 DMZ/内网/外网安全域并配 ACL；Web 侧部署 ModSecurity + OWASP 核心规则集；搭 ELK 做日志采集与告警；内网 DVWA 靶场验证检测响应闭环
+内网渗透项目：独立完成三层网络域渗透，从外网漏洞利用到内网横向移动、域控权限掌控，实践黄金票据做权限维持
+Web 渗透项目：Burp Suite、Metasploit 做漏洞扫描、SQL 注入利用、WebShell 上传
+校外项目：重保项目、挖漏洞项目（HCL AppScan 扫高校平台并手验高危漏洞）、护网项目（深信服云对抗）、安全巡检项目
+【专业技能】
+深信服 SCSA-Pre、软考网络工程师、华为云原生 HCCDA、HarmonyOS 开发者认证
+熟悉 OWASP Top 10、应急响应、靶场实战；Docker 与 K8s 部署；系统安全加固、密码学（openssl/RSA/CA/HTTPS）、SSH 认证；Nmap、BurpSuite、SQLmap、AWVS；Linux、Windows、银河麒麟；深信服 AC/AF；AWS、华为云、阿里云
+【竞赛】
+2025 ISCC 国家级三等奖；2026 御网杯省级一等奖；2024 省计算机设计大赛网络安全挑战赛三等奖；2025 全国大学生软件创新大赛华南赛区攻防赛三等奖；2025 校信息安全管理与评估一等奖；国家励志奖学金
+英语 CET-4，普通话二甲，粤语流利`;
+
+$('btn-demo').onclick = () => setResume(DEMO_RESUME, `已填入示例简历 <b>${DEMO_RESUME.length}</b> 字`);
+</script>
+</body>
+</html>

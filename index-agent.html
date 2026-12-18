@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>智能面试官 · 在线模拟面试</title>
+<meta name="description" content="上传简历，AI 判断适合的岗位，再按你的经历出题追问，结束后给出评分与待补能力报告。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%236366f1'/><text y='72' x='50' font-size='58' text-anchor='middle' fill='white'>◈</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bg-layer" aria-hidden="true"></div>
+<canvas id="bg-canvas" aria-hidden="true"></canvas>
+
+<!-- ===== 顶栏 ===== -->
+<header class="nav">
+  <a class="brand" href="#" data-nav-home>
+    <span class="brand-mark">◈</span>
+    <span class="brand-name">智能面试官</span>
+    <span class="brand-badge">在线版</span>
+  </a>
+  <div class="nav-right">
+    <span class="dot" id="nav-dot"></span>
+    <span class="nav-status" id="nav-status">评分引擎就绪</span>
+  </div>
+</header>
+
+<main class="stage">
+
+  <!-- ===== 1. 首页：职业方向选择 ===== -->
+  <section class="screen is-active" id="screen-home">
+    <div class="hero">
+      <div class="hero-left">
+        <p class="eyebrow">AI MOCK INTERVIEW</p>
+        <h1 class="hero-title">把第一次面试<br><em>留在练习里</em></h1>
+        <p class="hero-sub">上传简历，AI 先判断你适合投什么岗位，再沿着你的经历出题、逐题追问，结束后给出一份带评分和待补能力的报告。</p>
+        <div class="hero-stats">
+          <div class="stat"><b>3</b><span>AI 定岗</span></div>
+          <div class="stat"><b>16</b><span>题 / 场</span></div>
+          <div class="stat"><b>4</b><span>评分维度</span></div>
+          <div class="stat"><b>0</b><span>需注册</span></div>
+        </div>
+        <div id="history-entry" style="margin-top:14px" hidden></div>
+      </div>
+      <div class="hero-right" id="hero-panel"></div>
+    </div>
+    <div class="section-head">
+      <h2>选择面试模式</h2>
+      <p>全真模拟会先做设备检查，文字练习直接开始</p>
+    </div>
+    <div class="mode-pick" id="mode-pick">
+      <button class="mode is-sel" data-mode="real">
+        <span class="mode-ic">🎥</span>
+        <b>全真模拟</b>
+        <span class="mode-desc">检测摄像头与麦克风，面试时右下角显示自己，模拟真实面试现场</span>
+      </button>
+      <button class="mode" data-mode="text">
+        <span class="mode-ic">⌨️</span>
+        <b>文字练习</b>
+        <span class="mode-desc">不检测设备，直接打字作答，适合快速过一遍流程</span>
+      </button>
+    </div>
+
+    <!-- 简历上传与岗位匹配 -->
+    <section class="resume-zone" id="resume-zone">
+      <div class="rz-head">
+        <div class="rz-headtext">
+          <h2>有简历的话，让我帮你挑岗位</h2>
+          <p>上传后本地解析你的技能和经历，算出岗位匹配度，并把面试题目改成针对你简历的版本。文件不会上传到任何服务器。</p>
+        </div>
+        <button class="rz-toggle" id="rz-toggle" aria-expanded="false">
+          <span class="rz-plus">＋</span><span id="rz-label">添加简历</span>
+        </button>
+      </div>
+
+      <div class="rz-body" id="rz-body" hidden>
+        <div class="drop" id="drop" tabindex="0">
+          <input type="file" id="file-input" accept=".pdf,.docx,.txt,.md,.markdown,application/pdf,text/plain" hidden>
+          <div class="drop-icon">📄</div>
+          <p class="drop-title">把简历拖到这里，或点击选择文件</p>
+          <span class="drop-hint">支持 .pdf / .docx / .txt / .md · 文件只在本机解析，不会上传</span>
+        </div>
+
+        <div class="rz-or"><span>或者直接粘贴</span></div>
+        <textarea id="resume-text" rows="4" placeholder="把简历内容粘贴进来，包含技能、项目、经历越多，匹配越准…"></textarea>
+
+        <div class="rz-actions">
+          <button class="btn btn-primary btn-sm" id="rz-analyze">分析并匹配岗位</button>
+          <button class="btn btn-ghost btn-sm" id="rz-sample">试试示例简历</button>
+          <button class="btn btn-ghost btn-sm" id="rz-clear">清除</button>
+        </div>
+
+        <div class="rz-result" id="rz-result" hidden></div>
+      </div>
+    </section>
+
+    <div class="section-head" id="positions-head" hidden>
+      <h2>AI 判断的岗位</h2>
+      <p>点一张卡片，把它作为本次面试的目标岗位</p>
+    </div>
+    <div class="career-grid" id="career-grid"><!-- JS 渲染 --></div>
+
+    <div class="section-head" id="company-head" hidden>
+      <h2>投给哪家公司</h2>
+      <p>各家业务侧重不同，考察重点也不一样，选一家作为本次面试的公司</p>
+    </div>
+    <div class="career-grid" id="company-grid" hidden></div>
+
+    <div class="dock" id="home-dock">
+      <div class="dock-info">
+        <span class="dock-label">当前选择</span>
+        <span class="dock-value" id="sel-name">尚未选择岗位</span>
+      </div>
+      <button class="btn btn-primary" id="btn-start" disabled>
+        开始面试
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
+      </button>
+    </div>
+  </section>
+
+  <!-- ===== 2. 设备检查 ===== -->
+  <section class="screen" id="screen-device">
+    <div class="page-head">
+      <button class="btn-back" data-go="home">← 返回</button>
+      <h2>设备检查</h2>
+      <p>摄像头和麦克风只在本机处理，不会上传、不会录制、刷新即失效。</p>
+    </div>
+
+    <div class="device-layout">
+      <div class="cam-box">
+        <video id="cam-preview" autoplay playsinline muted></video>
+        <div class="cam-placeholder" id="cam-placeholder">
+          <div class="cam-icon">
+            <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10l6-3v10l-6-3z"/></svg>
+          </div>
+          <p>摄像头未开启</p>
+          <span>点击下方「授权设备」开始检测</span>
+        </div>
+        <div class="cam-badge" id="cam-badge">未授权</div>
+      </div>
+
+      <div class="device-panel">
+        <ul class="check-list">
+          <li class="check" id="chk-camera">
+            <div class="check-icon">📷</div>
+            <div class="check-text"><b>摄像头</b><span>用于面试过程中的画面预览</span></div>
+            <div class="check-status">待检测</div>
+          </li>
+          <li class="check" id="chk-mic">
+            <div class="check-icon">🎙️</div>
+            <div class="check-text"><b>麦克风</b><span>语音作答时需要，也可纯文字作答</span></div>
+            <div class="check-status">待检测</div>
+          </li>
+          <li class="check" id="chk-browser">
+            <div class="check-icon">🌐</div>
+            <div class="check-text"><b>浏览器</b><span>检查语音识别与语音合成支持</span></div>
+            <div class="check-status">待检测</div>
+          </li>
+          <li class="check" id="chk-net">
+            <div class="check-icon">📡</div>
+            <div class="check-text"><b>运行环境</b><span>评分在本地完成，断网也能进行</span></div>
+            <div class="check-status">待检测</div>
+          </li>
+        </ul>
+
+        <div class="mic-row">
+          <span class="mic-label">麦克风电平</span>
+          <div class="mic-meter"><i id="mic-bar"></i></div>
+        </div>
+
+        <div class="device-actions">
+          <button class="btn btn-ghost" id="btn-device-retry">授权设备</button>
+          <button class="btn btn-ghost" id="btn-device-skip">跳过检查</button>
+          <button class="btn btn-primary" id="btn-device-start" disabled>进入面试</button>
+        </div>
+        <p class="privacy" id="privacy-note">
+          <b>隐私说明：</b>音视频流仅保留在浏览器内存中用于预览与识别，不写入磁盘、不发送到服务器。关闭页面即释放。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 3. 实时面试 ===== -->
+  <section class="screen" id="screen-interview">
+    <div class="iv-layout">
+      <aside class="iv-side">
+        <div class="iv-avatar" id="iv-avatar">凌</div>
+        <div class="iv-meta">
+          <b id="iv-name">凌</b>
+          <span id="iv-role">AI 技术面试官</span>
+        </div>
+        <div class="iv-personal" id="iv-personal" hidden>已按你的简历定制</div>
+        <div class="iv-state"><span class="pulse"></span><span id="iv-state-text">准备中</span></div>
+
+        <div class="iv-progress">
+          <div class="ring" id="ring">
+            <svg viewBox="0 0 72 72">
+              <circle cx="36" cy="36" r="31" class="ring-bg"/>
+              <circle cx="36" cy="36" r="31" class="ring-fg" id="ring-fg"/>
+            </svg>
+            <span id="prog-text">0/7</span>
+          </div>
+          <div class="iv-timer"><span id="timer">00:00</span><small>已用时</small></div>
+        </div>
+
+        <div class="iv-tools">
+          <button class="tool" id="btn-tts" title="朗读当前问题">🔊 重读题目</button>
+          <button class="tool" id="btn-skip" title="跳过本题">⏭ 跳过本题</button>
+          <button class="tool danger" id="btn-end" title="提前结束">■ 结束面试</button>
+        </div>
+      </aside>
+
+      <div class="iv-main">
+        <div class="iv-topbar">
+          <div class="prog-line"><i id="prog-fill"></i></div>
+          <span class="iv-pos" id="iv-pos">第 1 / 7 题</span>
+        </div>
+
+        <div class="chat" id="chat-log"></div>
+
+        <div class="composer">
+          <div class="hint" id="hint-text">可以打字作答，也可以点右侧麦克风用说的</div>
+          <textarea id="answer-input" rows="1" placeholder="输入你的回答，Enter 发送，Shift+Enter 换行…"></textarea>
+          <div class="composer-bar">
+            <button class="cbtn" id="btn-voice" title="语音作答">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>
+              <span>语音</span>
+            </button>
+            <span class="word-count" id="word-count">0 字</span>
+            <button class="btn btn-primary btn-sm" id="btn-send">
+              发送
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="cam-mini" id="cam-mini" hidden>
+          <video id="cam-mini-video" autoplay playsinline muted></video>
+          <span class="cam-mini-label">预览中</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 4. 面试报告 ===== -->
+  <section class="screen" id="screen-report">
+    <div class="page-head">
+      <h2>面试报告</h2>
+      <p id="report-sub">基于你本次回答的关键词覆盖、表达结构与完整度生成</p>
+    </div>
+
+    <div class="report-top">
+      <div class="score-card">
+        <div class="score-ring">
+          <svg viewBox="0 0 160 160">
+            <circle cx="80" cy="80" r="68" class="s-bg"/>
+            <circle cx="80" cy="80" r="68" class="s-fg" id="score-ring-fg"/>
+          </svg>
+          <div class="score-inner">
+            <b id="score-num">0</b>
+            <span>综合得分</span>
+          </div>
+        </div>
+        <div class="score-side">
+          <div class="level" id="score-level">—</div>
+          <p id="score-comment">正在生成…</p>
+        </div>
+      </div>
+
+      <div class="dims">
+        <h3>维度评分</h3>
+        <div id="dim-list"><!-- JS --></div>
+      </div>
+    </div>
+
+    <div class="panel resume-panel" id="resume-panel" hidden>
+      <h3>结合你的简历</h3>
+      <div class="resume-panel-body" id="resume-advice"></div>
+    </div>
+
+    <div class="panel" id="history-panel" hidden>
+      <h3>和上一次面试比</h3>
+      <div id="history-body"></div>
+    </div>
+
+    <div class="report-grid">
+      <div class="panel">
+        <h3>逐题反馈</h3>
+        <div id="qa-list" class="qa-list"><!-- JS --></div>
+      </div>
+      <div class="panel">
+        <h3>学习建议</h3>
+        <div class="advice" id="advice-list"><!-- JS --></div>
+        <div class="panel-foot">
+          <button class="btn btn-ghost" id="btn-copy">复制报告</button>
+          <button class="btn btn-ghost" id="btn-change">返回首页</button>
+          <button class="btn btn-primary" id="btn-restart">再面一次</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- 通用弹窗 -->
+<div class="modal-mask" id="modal" hidden>
+  <div class="modal">
+    <h3 id="modal-title">提示</h3>
+    <p id="modal-body"></p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="modal-cancel">取消</button>
+      <button class="btn btn-primary" id="modal-ok">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="resume.js"></script>
+<script src="app-agent.js"></script>
+</body>
+</html>
