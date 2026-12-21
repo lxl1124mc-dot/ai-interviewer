@@ -15,6 +15,9 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const { URL } = require('url');
+const rag = require('./rag');
+
+const KNOW_STATUS = rag.load();
 
 const PORT = 8787;
 const HOST = '127.0.0.1';
@@ -125,6 +128,29 @@ function handleChat(req, res) {
   });
 }
 
+/* ---------- RAG：本地知识库检索 ---------- */
+function handleRetrieve(req, res) {
+  const u = new URL(req.url, 'http://localhost');
+  const q = u.searchParams.get('q') || '';
+  const topK = Number(u.searchParams.get('topK') || 5);
+  const type = u.searchParams.get('type') || null;
+  const job = u.searchParams.get('job') || null;
+
+  if (!q.trim()) return sendJson(res, 400, { error: '缺少查询词 q' });
+
+  try {
+    const results = rag.retrieve(q, { topK, type, job });
+    return sendJson(res, 200, {
+      query: q,
+      count: results.length,
+      results,
+      kb: KNOW_STATUS
+    });
+  } catch (e) {
+    return sendJson(res, 500, { error: '检索失败：' + e.message });
+  }
+}
+
 /* ---------- 静态文件 ---------- */
 function serveStatic(req, res) {
   const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
@@ -159,6 +185,7 @@ const server = http.createServer((req, res) => {
     return res.end();
   }
   if (req.url && req.url.startsWith('/api/chat')) return handleChat(req, res);
+  if (req.url && req.url.startsWith('/api/retrieve')) return handleRetrieve(req, res);
   return serveStatic(req, res);
 });
 
@@ -167,4 +194,5 @@ server.listen(PORT, HOST, () => {
   console.log('  打开：http://localhost:' + PORT + '/agent.html');
   console.log('  模型：' + DEFAULT_MODEL);
   console.log('  API Key：' + (ZHIPU_KEY ? '已配置' : '未配置（请新建 zhipu-key.local.js 或设置 ZHIPU_API_KEY）'));
+  console.log('  知识库：' + KNOW_STATUS.chunks + ' 块（JD ' + KNOW_STATUS.jd + ' / 题目 ' + KNOW_STATUS.question + '），技能词 ' + KNOW_STATUS.dictWords);
 });

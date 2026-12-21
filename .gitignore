@@ -8,3 +8,17 @@ Thumbs.db
 zhipu-key.local.js
 key.local.json
 .env
+
+# 含真实简历信息的测试截图（岗位推荐/面试过程），不入库
+shots/19-rag-jd.png
+shots/20-rag-interview.png
+shots/21-rag-first-question.png
+shots/24-rag-state-closeup.png
+
+# 微调权重与训练日志（体积大、含本机路径）
+finetune/adapter/
+finetune/train_run.log
+finetune/eval_run.log
+
+# 本地服务临时端口脚本
+server-878*.js

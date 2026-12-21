@@ -1,0 +1,20 @@
+{
+  "model": "Qwen/Qwen3-0.6B",
+  "samples": 132,
+  "epochs": 3,
+  "batch": 2,
+  "accum": 1,
+  "lora_r": 16,
+  "lora_alpha": 32,
+  "learning_rate": 0.0002,
+  "losses": [
+    2.1058,
+    1.0237,
+    0.7657
+  ],
+  "final_loss": 0.7657,
+  "seconds": 2115.5,
+  "cuda": false,
+  "trainable_params": 4587520,
+  "total_params": 600637440
+}

@@ -22,7 +22,8 @@
     timerId: 0,
     report: '',
     stream: null,
-    answers: []
+    answers: [],
+    rag: { jd: [], question: [], query: '' }
   };
 
   /* 模拟四家业务侧重不同的公司 */
@@ -130,13 +131,60 @@
         messages,
         temperature: opts.temperature != null ? opts.temperature : 0.5,
         max_tokens: opts.max_tokens || 2200,
-        model: opts.model || 'glm-4-plus'
+        model: opts.model || 'glm-4-air'
       })
     });
     const data = await r.json().catch(() => ({}));
     if (data.error) throw new Error(data.error.message || data.error || '模型调用失败');
     if (!data.choices || !data.choices[0]) throw new Error('模型返回异常');
     return data.choices[0].message.content;
+  }
+
+  /* ---------------- RAG：检索本地知识库 ---------------- */
+  async function retrieveKB(query, opts) {
+    opts = opts || {};
+    const p = new URLSearchParams({
+      q: query,
+      topK: String(opts.topK || 4)
+    });
+    if (opts.type) p.set('type', opts.type);
+    if (opts.job) p.set('job', opts.job);
+    try {
+      const r = await fetch('/api/retrieve?' + p.toString());
+      const d = await r.json();
+      if (!r.ok || d.error) throw new Error(d.error || '检索失败');
+      return d.results || [];
+    } catch (e) {
+      console.warn('[RAG] 检索失败，降级为无检索模式：', e.message);
+      return [];
+    }
+  }
+
+  /* 把检索结果拼成注入提示词的上下文 */
+  function ragContext(results, label) {
+    if (!results || !results.length) return '';
+    return '\n\n# 检索到的知识库依据（RAG）\n' +
+      '下面是本地岗位知识库与题库的检索结果，必须优先依据这些材料作答，并在结论中体现你参考了哪几条。\n\n' +
+      results.map((r, i) =>
+        '[' + (i + 1) + '] 来源：' + r.source + '｜' + r.job + '｜' + r.section + '｜相关度 ' + r.score + '\n' + r.text
+      ).join('\n\n');
+  }
+
+  /* 把检索来源渲染到页面，便于截图佐证 */
+  function renderRAGPanel(box, results, label) {
+    if (!box) return;
+    if (!results || !results.length) {
+      box.hidden = false;
+      box.innerHTML = '<p class="md-p">知识库检索：未命中（已降级为无检索模式）</p>';
+      return;
+    }
+    box.hidden = false;
+    box.innerHTML =
+      '<p class="md-p"><b>' + esc(label || 'RAG') + '：从本地知识库命中 ' + results.length + ' 条依据</b></p>' +
+      '<ul class="md-ul">' + results.map((r) =>
+        '<li><b>' + esc(r.source) + '</b> · ' + esc(r.section) + '（相关度 ' + r.score + '）<br>' +
+        '<span style="color:#94a3b8">' + esc(r.text.slice(0, 110).replace(/\s+/g, ' ')) + '…</span></li>'
+      ).join('') + '</ul>';
   }
 
   /* ============================================================
@@ -237,8 +285,16 @@
     if (box) { box.hidden = false; box.innerHTML = '<p class="md-p">正在读简历、判断岗位…</p>'; }
 
     try {
+      // RAG：用简历文本检索岗位 JD，把真实 JD 标准注入提示词
+      const jdHits = await retrieveKB(text, { type: 'jd', topK: 4 });
+      state.rag.jd = jdHits;
+      state.rag.query = text.slice(0, 80);
+
       const raw = await callModel(
-        [{ role: 'system', content: POS_SYS }, { role: 'user', content: text }],
+        [
+          { role: 'system', content: POS_SYS + ragContext(jdHits, '岗位匹配') },
+          { role: 'user', content: text }
+        ],
         { temperature: 0.2, max_tokens: 1200 }
       );
       const json = raw.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
@@ -256,6 +312,16 @@
           '<ul class="md-ul">' + arr.map((p) =>
             `<li><b>${esc(p.name)}</b>（${p.fit} 分）：待补 ${(p.gaps || []).map(esc).join('、')}</li>`
           ).join('') + '</ul>';
+        // 检索来源面板：截图可证明岗位判断有 JD 依据
+        let ragBox = document.getElementById('rag-jd-panel');
+        if (!ragBox) {
+          ragBox = document.createElement('div');
+          ragBox.id = 'rag-jd-panel';
+          ragBox.className = 'md-p';
+          ragBox.style.cssText = 'margin-top:12px;padding:10px 14px;border-left:3px solid #6366f1;background:rgba(99,102,241,.08);border-radius:6px;font-size:13px';
+          box.appendChild(ragBox);
+        }
+        renderRAGPanel(ragBox, jdHits, '岗位匹配 RAG');
       }
       toast('岗位已生成，选一个开始');
       $('#career-grid').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -497,9 +563,22 @@
     }
   }
 
-  function prepareHistory() {
+  async function prepareHistory() {
     const co = state.company || { name: '云栖科技', industry: '互联网', size: '500 人', desc: '', focus: '', style: '' };
     state.answers = [];
+
+    // RAG：按目标岗位检索题库，把真实题目与评分要点注入面试提示词
+    const qHits = await retrieveKB(state.picked.name, { type: 'question', job: state.picked.name, topK: 8 });
+    state.rag.question = qHits;
+    const ragState = $('#iv-rag-state');
+    if (ragState) {
+      ragState.hidden = false;
+      ragState.textContent = qHits.length
+        ? 'RAG 已注入：题库命中 ' + qHits.length + ' 题（' + co.name + ' · ' + state.picked.name + '）'
+        : 'RAG 未命中，按无检索模式出题';
+      ragState.style.color = qHits.length ? '#34d399' : '#f87171';
+    }
+
     state.history = [{
       role: 'system',
       content: SYSTEM_PROMPT +
@@ -510,7 +589,10 @@
         '面试风格：' + co.style + '\n' +
         '提问时请围绕这家公司的业务特点调整侧重点，尤其是技术面。' +
         '\n\n# 本次面试的目标岗位\n' + state.picked.name +
-        '（匹配度 ' + state.picked.fit + '）\n待补能力：' + (state.picked.gaps || []).join('；')
+        '（匹配度 ' + state.picked.fit + '）\n待补能力：' + (state.picked.gaps || []).join('；') +
+        ragContext(qHits, '面试题库') +
+        '\n\n# 题库使用规则\n技术面 6 题至少 4 题必须基于上面检索到的题库题目改写，保留其考察意图与评分关键词，' +
+        '但场景要落到这家公司的业务与候选人简历上。不要出题库之外的泛泛八股题。'
     }];
 
     const chat = $('#chat-log'); if (chat) chat.innerHTML = '';
@@ -536,10 +618,10 @@
     turn('我的简历如下：\n\n' + state.resume);
   }
 
-  function beginInterview() {
+  async function beginInterview() {
     if (!state.picked) { toast('先选一个岗位'); return; }
     if (!state.company) { toast('再选一家要面的公司'); return; }
-    prepareHistory();
+    await prepareHistory();   // 等题库检索完成再发第一条消息
     if (state.mode === 'real') { go('device'); initDevice(); }
     else enterInterview();
   }
